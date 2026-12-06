@@ -41,4 +41,4 @@ if (byId.size === 0) {
 const trains = findTrains([...byId.values()]);
 const out = { generated: new Date().toISOString(), sources: used, trains };
 await writeFile(new URL('../data/trains.json', import.meta.url), JSON.stringify(out));
-console.log(`Trenes detectados: ${trains.map((t) => `${t.launch} (${t.low} sats, ~${t.altKm} km)`).join(', ') || 'ninguno'}`);
+console.log(`Trenes detectados: ${trains.map((t) => `${t.launch} (${t.low}/${t.total} sats en ${t.spanDeg}°, ~${t.altKm} km)`).join(', ') || 'ninguno'}`);
