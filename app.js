@@ -15,6 +15,13 @@ const store = {
 };
 
 let trains = null;
+
+// Guía: abierta la primera vez, luego se recuerda si el usuario la cerró.
+const guide = document.getElementById('guide');
+if (guide) {
+  guide.open = store.get('guideClosed') !== true;
+  guide.addEventListener('toggle', () => store.set('guideClosed', !guide.open));
+}
 let loc = null;
 let worker = null;
 
@@ -210,21 +217,33 @@ function skySvg(s) {
     const rad = (a * Math.PI) / 180;
     return [C + r * Math.sin(rad), C - r * Math.cos(rad)];
   };
-  const d = s.path.map(([a, e], i) => `${i ? 'L' : 'M'}${pt(a, e).map((v) => v.toFixed(1)).join(',')}`).join(' ');
-  const [sx, sy] = pt(s.startAz, s.startEl);
-  const [ex, ey] = pt(s.endAz, s.endEl);
-  return `<svg class="sky" viewBox="0 0 150 150" role="img" aria-label="Trayectoria en el cielo: aparece por el ${DIR_NAMES[cardinal(s.startAz)] || cardinal(s.startAz)}">
-    <circle cx="${C}" cy="${C}" r="${R}" fill="#0b1230" stroke="rgba(140,165,255,.35)"/>
-    <circle cx="${C}" cy="${C}" r="${R * 2 / 3}" fill="none" stroke="rgba(140,165,255,.15)"/>
-    <circle cx="${C}" cy="${C}" r="${R / 3}" fill="none" stroke="rgba(140,165,255,.15)"/>
+  const pts = s.path.map(([a, e]) => pt(a, e));
+  const d = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  const [sx, sy] = pts[0];
+  const [ex, ey] = pts[pts.length - 1];
+  // Flecha en el último tramo para indicar hacia dónde se mueve.
+  const [px, py] = pts[Math.max(0, pts.length - 2)];
+  const ang = Math.atan2(ey - py, ex - px);
+  const tip = (dx, dy) => `${(ex + dx * Math.cos(ang) - dy * Math.sin(ang)).toFixed(1)},${(ey + dx * Math.sin(ang) + dy * Math.cos(ang)).toFixed(1)}`;
+  const arrow = pts.length > 1 ? `<polygon points="${tip(4, 0)} ${tip(-6, -4.5)} ${tip(-6, 4.5)}" fill="#ff9b7a"/>` : `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="3.5" fill="#ff9b7a"/>`;
+  return `<figure class="sky-fig">
+  <svg class="sky" viewBox="0 0 150 150" role="img" aria-label="Mapa del cielo: aparece por el ${DIR_NAMES[cardinal(s.startAz)] || cardinal(s.startAz)} y se mueve hacia el ${DIR_NAMES[cardinal(s.endAz)] || cardinal(s.endAz)}">
+    <circle cx="${C}" cy="${C}" r="${R}" fill="#0b1230" stroke="rgba(140,165,255,.45)"/>
+    <circle cx="${C}" cy="${C}" r="${R * 2 / 3}" fill="none" stroke="rgba(140,165,255,.18)" stroke-dasharray="2 3"/>
+    <circle cx="${C}" cy="${C}" r="${R / 3}" fill="none" stroke="rgba(140,165,255,.18)" stroke-dasharray="2 3"/>
     <line x1="${C}" y1="${C - R}" x2="${C}" y2="${C + R}" stroke="rgba(140,165,255,.12)"/>
     <line x1="${C - R}" y1="${C}" x2="${C + R}" y2="${C}" stroke="rgba(140,165,255,.12)"/>
+    <text class="ring" x="${C + 2}" y="${C - R * 2 / 3 + 9}">30°</text>
+    <text class="ring" x="${C + 2}" y="${C - R / 3 + 9}">60°</text>
+    <text class="ring" x="${C + 3}" y="${C - 2}">90°</text>
     <text x="${C}" y="8" text-anchor="middle">N</text><text x="${C}" y="149" text-anchor="middle">S</text>
     <text x="146" y="${C + 4}" text-anchor="end">E</text><text x="3" y="${C + 4}">O</text>
     <path d="${d}" fill="none" stroke="#7cc4ff" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 5"/>
     <circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="5" fill="#6fe3a5"/>
-    <circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="3.5" fill="#ff9b7a"/>
-  </svg>`;
+    ${arrow}
+  </svg>
+  <figcaption><span class="dot g"></span>aparece <span class="dot r"></span>se va</figcaption>
+</figure>`;
 }
 
 function renderEmpty(msg) {
