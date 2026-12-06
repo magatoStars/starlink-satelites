@@ -218,51 +218,173 @@ function maxText(s) {
   return `${el(s.maxEl)} hacia el ${az(s.maxAz)} · ${fmtTime(s.maxTime, true)}`;
 }
 
-function skySvg(s) {
-  const R = 64, C = 75;
-  const pt = (a, e) => {
-    const r = R * (90 - Math.max(0, e)) / 90;
-    const rad = (a * Math.PI) / 180;
-    return [C + r * Math.sin(rad), C - r * Math.cos(rad)];
-  };
-  const line = (path) => path.map(([a, e], i) => `${i ? 'L' : 'M'}${pt(a, e).map((v) => v.toFixed(1)).join(',')}`).join(' ');
-  // Un tramo por satélite: cada uno se ve solo un rato (luego entra en la sombra de la Tierra),
-  // pero juntos muestran por dónde pasa el tren completo.
-  const paths = (s.paths && s.paths.length ? s.paths : [s.path]).filter((p) => p && p.length);
-  const tracks = paths.map((p) => `<path d="${line(p)}" fill="none" stroke="#7cc4ff" stroke-opacity=".75" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 5"/>`).join('');
-  const [sx, sy] = pt(s.startAz, s.startEl);
-  const [mx, my] = pt(s.maxAz, s.maxEl);
-  const [ex, ey] = pt(s.endAz, s.endEl);
-  // Flecha en el punto donde desaparece el último satélite, orientada según su movimiento.
-  const endPath = s.endPath && s.endPath.length > 1 ? s.endPath : null;
-  let arrow = `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="3.5" fill="#ff9b7a"/>`;
-  if (endPath) {
-    const [px, py] = pt(...endPath[endPath.length - 2]);
-    const ang = Math.atan2(ey - py, ex - px);
-    const tip = (dx, dy) => `${(ex + dx * Math.cos(ang) - dy * Math.sin(ang)).toFixed(1)},${(ey + dx * Math.sin(ang) + dy * Math.cos(ang)).toFixed(1)}`;
-    arrow = `<polygon points="${tip(4, 0)} ${tip(-6, -4.5)} ${tip(-6, 4.5)}" fill="#ff9b7a"/>`;
+// Vista de frente: lo que verías parado mirando hacia esa parte del cielo.
+// Abajo el suelo con las direcciones, la línea donde empieza el cielo es el horizonte,
+// y la altura se marca en grados sobre el horizonte.
+const DIR8 = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+const DIR8_NAMES = ['Norte', 'Noreste', 'Este', 'Sureste', 'Sur', 'Suroeste', 'Oeste', 'Noroeste'];
+const dir8Name = (a) => DIR8_NAMES[Math.round((((a % 360) + 360) % 360) / 45) % 8];
+const wrap180 = (d) => ((d % 360) + 540) % 360 - 180;
+
+// Arco más corto de azimut que cubre todos los puntos del paso.
+function azWindow(points) {
+  const azs = points.map(([a]) => ((a % 360) + 360) % 360).sort((x, y) => x - y);
+  if (!azs.length) return { center: 180, span: 0 };
+  let gap = 360 - azs[azs.length - 1] + azs[0], from = azs[0];
+  for (let i = 1; i < azs.length; i++) {
+    if (azs[i] - azs[i - 1] > gap) { gap = azs[i] - azs[i - 1]; from = azs[i]; }
   }
+  const span = 360 - gap;
+  return { center: (from + span / 2) % 360, span };
+}
+
+// Trayectoria promedio del tren: cada tramo se reparte en N puntos a lo largo de su recorrido
+// y se promedian como direcciones en el cielo (así no hay problemas al cruzar el Norte o pasar sobre la cabeza).
+const RAD = Math.PI / 180;
+const toVec = ([a, e]) => [Math.cos(e * RAD) * Math.sin(a * RAD), Math.cos(e * RAD) * Math.cos(a * RAD), Math.sin(e * RAD)];
+const toAzEl = ([x, y, z]) => {
+  const n = Math.hypot(x, y, z) || 1;
+  return [((Math.atan2(x, y) / RAD) + 360) % 360, Math.asin(Math.max(-1, Math.min(1, z / n))) / RAD];
+};
+function resample(path, N) {
+  const v = path.map(toVec);
+  const cum = [0];
+  for (let i = 1; i < v.length; i++) {
+    const dot = v[i - 1][0] * v[i][0] + v[i - 1][1] * v[i][1] + v[i - 1][2] * v[i][2];
+    cum.push(cum[i - 1] + Math.acos(Math.max(-1, Math.min(1, dot))));
+  }
+  const total = cum[cum.length - 1];
+  const out = [];
+  for (let k = 0; k < N; k++) {
+    const t = (total * k) / (N - 1);
+    let i = 1;
+    while (i < cum.length - 1 && cum[i] < t) i++;
+    const span = cum[i] - cum[i - 1] || 1;
+    const u = Math.max(0, Math.min(1, (t - cum[i - 1]) / span));
+    out.push([0, 1, 2].map((j) => v[i - 1][j] + (v[i][j] - v[i - 1][j]) * u));
+  }
+  return out;
+}
+function meanTrack(s, N = 30) {
+  let paths = (s.paths && s.paths.length ? s.paths : [s.path]).filter((p) => p && p.length > 1);
+  if (!paths.length) paths = [[[s.startAz, s.startEl], [s.maxAz, s.maxEl], [s.endAz, s.endEl]]];
+  const rs = paths.map((p) => resample(p, N));
+  return Array.from({ length: N }, (_, k) => toAzEl([0, 1, 2].map((j) => rs.reduce((acc, r) => acc + r[k][j], 0) / rs.length)));
+}
+
+function skySvg(s) {
+  const W = 320, SKY_TOP = 14, HOR = 150, H = 196;
+  // Una sola línea: el recorrido promedio de los satélites del tren.
+  const track = meanTrack(s);
+  const first = track[0], last = track[track.length - 1];
+  let hi = 0;
+  track.forEach(([, e], i) => { if (e > track[hi][1]) hi = i; });
+  const top = track[hi];
+  const pts = track;
+  // Los puntos casi sobre la cabeza cambian mucho de azimut sin moverse en el cielo: no ensanchan la vista.
+  let win = azWindow(pts.filter(([, e]) => e < 75));
+  let field = win.span + 60 >= 300 ? 360 : Math.max(140, win.span + 60);
+  // Paso alto que cruza el cielo: se muestra la mitad hacia donde aparece y se avisa hacia dónde darse vuelta.
+  // Solo si el arco completo no cabe sin dar la vuelta entera.
+  const overhead = top[1] >= 60 && win.span + 60 >= 300;
+  if (overhead) { win = { center: first[0], span: 180 }; field = 180; }
+  const topEl = top[1] >= 60 ? 90 : Math.max(40, Math.ceil((top[1] + 12) / 10) * 10);
+  const inView = (a) => field === 360 || Math.abs(wrap180(a - win.center)) <= field / 2 - 6;
+  const X = (a) => W / 2 + (wrap180(a - win.center) / field) * W;
+  // Cerca de la cabeza (≥75°) el azimut gira rápido: se mantiene el punto dentro del dibujo.
+  const XE = (a, e) => (e >= 75 && !overhead ? Math.max(6, Math.min(W - 6, X(a))) : X(a));
+  const Y = (e) => HOR - (Math.max(0, Math.min(topEl, e)) / topEl) * (HOR - SKY_TOP);
+  const f = (v) => v.toFixed(1);
+
+  // Recorrido (se corta la línea si da la vuelta por el borde en la vista de 360°).
+  let d = '', prev = null;
+  for (const [az, e] of track) {
+    const x = XE(az, e), y = Y(e);
+    d += `${prev === null || Math.abs(x - prev) > W / 2 ? 'M' : 'L'}${f(x)},${f(y)} `;
+    prev = x;
+  }
+  const tracks = `<path d="${d}" fill="none" stroke="#9fd4ff" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="0.1 7"/>`;
+
+  // Líneas de altura en grados.
+  const step = topEl <= 50 ? 10 : 20;
+  let grid = '';
+  for (let e = step; e < topEl; e += step) {
+    grid += `<line x1="0" x2="${W}" y1="${f(Y(e))}" y2="${f(Y(e))}" class="pv-grid"/>`
+      + `<text x="4" y="${f(Y(e) - 3)}" class="pv-lab">${e}°</text>`;
+  }
+  if (topEl === 90) grid += `<text x="${W / 2}" y="${SKY_TOP + 10}" text-anchor="middle" class="pv-lab">↑ 90° · sobre tu cabeza ↑</text>`;
+
+  // Direcciones sobre el horizonte.
+  let dirs = '';
+  for (let i = 0; i < 8; i++) {
+    const a = i * 45;
+    if (field < 360 && Math.abs(wrap180(a - win.center)) > field / 2 - 4) continue;
+    const x = X(a);
+    if (x < 8 || x > W - 8) continue;
+    dirs += `<line x1="${f(x)}" x2="${f(x)}" y1="${HOR}" y2="${HOR + 6}" class="pv-tick"/>`
+      + `<text x="${f(x)}" y="${HOR + 20}" text-anchor="middle" class="pv-dir${i % 2 ? '' : ' main'}">${DIR8[i]}</text>`;
+  }
+
+  // Suelo con lomas y algunos árboles (siempre igual para que no distraiga).
+  let ground = `M0,${H} L0,${HOR}`;
+  for (let x = 0; x <= W; x += 8) ground += ` L${x},${f(HOR + 2 + 2.2 * Math.sin(x / 23) + 1.4 * Math.sin(x / 9 + 1))}`;
+  ground += ` L${W},${H} Z`;
+  const trees = [18, 61, 247, 296].map((x, i) => {
+    const h = 9 + (i % 2) * 4;
+    return `<path d="M${x - 4},${HOR + 3} L${x},${HOR + 3 - h} L${x + 4},${HOR + 3} Z" class="pv-tree"/>`;
+  }).join('');
+
+  // Marcadores sobre la línea promedio: inicio, punto más alto y final (flecha según el sentido del movimiento).
+  const sx = XE(...first), sy = Y(first[1]), mx = XE(...top), my = Y(top[1]), ex = XE(...last), ey = Y(last[1]);
+  const [pa, pe] = track[track.length - 3];
+  let px = XE(pa, pe);
+  if (Math.abs(px - ex) > W / 2) px = ex - Math.sign(ex - px);
+  const ang = Math.atan2(ey - Y(pe), ex - px);
+  const tip = (dx, dy) => `${f(ex + dx * Math.cos(ang) - dy * Math.sin(ang))},${f(ey + dx * Math.sin(ang) + dy * Math.cos(ang))}`;
+  const arrow = inView(last[0]) ? `<polygon points="${tip(6, 0)} ${tip(-6, -5)} ${tip(-6, 5)}" fill="#ff9b7a" stroke="#0b1230" stroke-width=".8"/>` : '';
+  const atEdge = hi === 0 || hi === track.length - 1;
+  const maxMark = !inView(top[0]) ? '' : atEdge
+    ? `<circle cx="${f(mx)}" cy="${f(my)}" r="9" fill="none" stroke="#ffd36e" stroke-width="1.8"/>`
+    : `<circle cx="${f(mx)}" cy="${f(my)}" r="4.5" fill="#ffd36e" stroke="#0b1230" stroke-width=".8"/>`;
+
+  const facing = dir8Name(win.center);
+  const id = `g${Math.round(s.start / 1000) % 1e7}`;
   return `<figure class="sky-fig">
-  <svg class="sky" viewBox="0 0 150 150" role="img" aria-label="Mapa del cielo: aparece por el ${DIR_NAMES[cardinal(s.startAz)] || cardinal(s.startAz)} y se va por el ${DIR_NAMES[cardinal(s.endAz)] || cardinal(s.endAz)}">
-    <circle cx="${C}" cy="${C}" r="${R}" fill="#0b1230" stroke="rgba(140,165,255,.45)"/>
-    <circle cx="${C}" cy="${C}" r="${R * 2 / 3}" fill="none" stroke="rgba(140,165,255,.18)" stroke-dasharray="2 3"/>
-    <circle cx="${C}" cy="${C}" r="${R / 3}" fill="none" stroke="rgba(140,165,255,.18)" stroke-dasharray="2 3"/>
-    <line x1="${C}" y1="${C - R}" x2="${C}" y2="${C + R}" stroke="rgba(140,165,255,.12)"/>
-    <line x1="${C - R}" y1="${C}" x2="${C + R}" y2="${C}" stroke="rgba(140,165,255,.12)"/>
-    <text class="ring" x="${C + 2}" y="${C - R * 2 / 3 + 9}">30°</text>
-    <text class="ring" x="${C + 2}" y="${C - R / 3 + 9}">60°</text>
-    <text class="ring" x="${C + 3}" y="${C - 2}">90°</text>
-    <text x="${C}" y="8" text-anchor="middle">N</text><text x="${C}" y="149" text-anchor="middle">S</text>
-    <text x="146" y="${C + 4}" text-anchor="end">E</text><text x="3" y="${C + 4}">O</text>
-    ${tracks}
-    ${s.maxAt === 'mid' || !s.maxAt ? `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="3.5" fill="#ffd36e"/>` : ''}
-    <circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="5" fill="#6fe3a5"/>
+  <div class="pv-title">👀 Así lo verías mirando hacia el <b>${facing}</b></div>
+  <svg class="sky" viewBox="0 0 ${W} ${H}" role="img" aria-label="Vista del cielo mirando hacia el ${facing}: aparece por el ${dir8Name(first[0])} a ${el(first[1])} de altura y se va por el ${dir8Name(last[0])}">
+    <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#070d26"/><stop offset=".75" stop-color="#14204a"/><stop offset="1" stop-color="#2a3a6e"/>
+    </linearGradient></defs>
+    <rect x="0" y="0" width="${W}" height="${HOR + 4}" fill="url(#${id})"/>
+    <clipPath id="${id}c"><rect x="0" y="0" width="${W}" height="${HOR}"/></clipPath>
+    ${grid}
+    <g clip-path="url(#${id}c)">${tracks}</g>
+    <path d="${ground}" class="pv-ground"/>${trees}
+    <line x1="0" x2="${W}" y1="${HOR}" y2="${HOR}" class="pv-horizon"/>
+    <text x="${W - 4}" y="${H - 6}" text-anchor="end" class="pv-lab">línea clara = horizonte</text>
+    ${dirs}
+    ${maxMark}
+    <circle cx="${f(sx)}" cy="${f(sy)}" r="5.5" fill="#6fe3a5" stroke="#0b1230" stroke-width=".8"/>
     ${arrow}
-    ${s.maxAt === 'start' || s.maxAt === 'end' ? `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="7" fill="none" stroke="#ffd36e" stroke-width="1.5"/>` : ''}
   </svg>
-  <figcaption><span class="dot g"></span>aparece <span class="dot y"></span>más alto <span class="dot r"></span>se va</figcaption>
+  <figcaption><span><span class="dot g"></span>aparece ${fmtTime(s.start)}</span> ${maxMark ? '<span><span class="dot y"></span>más alto</span> ' : ''}${arrow ? `<span><span class="dot r"></span>se va ${fmtTime(s.end)}</span>` : ''}</figcaption>
+  ${overhead && !arrow ? `<div class="pv-note">↪️ Sube hasta pasar casi sobre tu cabeza${top[1] >= 80 ? '' : ` (${el(top[1])})`}. Luego date vuelta: se va hacia el <b>${dir8Name(last[0])}</b>, a ${el(last[1])} de altura.</div>` : ''}
 </figure>`;
 }
+
+// Ejemplo de la guía, dibujado con la misma función que los resultados.
+function renderGuideExample() {
+  const box = document.getElementById('guide-sky');
+  if (!box) return;
+  const t0 = new Date(); t0.setHours(21, 40, 0, 0);
+  const ex = {
+    start: t0.getTime(), end: t0.getTime() + 4 * 60e3, maxAt: 'mid',
+    startAz: 228, startEl: 10, maxAz: 165, maxEl: 42, endAz: 112, endEl: 24,
+    paths: [[[230, 10], [212, 25], [188, 38], [160, 42]], [[226, 14], [206, 29], [180, 40], [150, 41], [128, 33]], [[220, 19], [198, 34], [170, 42], [140, 39], [115, 27]]],
+  };
+  box.innerHTML = skySvg(ex);
+}
+renderGuideExample();
 
 // Aviso cuando cada satélite se ve solo un momento (entra pronto en la sombra de la Tierra).
 function shortNote(s) {
@@ -271,7 +393,7 @@ function shortNote(s) {
   const avgMin = paths.reduce((acc, p) => acc + Math.max(1, p.length - 1), 0) / paths.length;
   if (avgMin > 3) return '';
   const each = avgMin < 1.5 ? 'cerca de 1 minuto' : `unos ${Math.round(avgMin)} minutos`;
-  return `<div class="note-short">ℹ️ Cada satélite brilla solo ${each} y se apaga al entrar en la sombra de la Tierra, por eso el dibujo es corto. Durante los ${fmtDur(s.end - s.start)} irán apareciendo uno tras otro por la misma zona del cielo.</div>`;
+  return `<div class="note-short">ℹ️ Cada satélite brilla solo ${each} y se apaga al entrar en la sombra de la Tierra. La línea muestra el recorrido promedio: durante los ${fmtDur(s.end - s.start)} irán pasando uno tras otro por esa misma zona del cielo.</div>`;
 }
 
 function renderEmpty(msg) {
