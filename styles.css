@@ -83,6 +83,7 @@ input, select {
 .facts .k { color: var(--muted); min-width: 104px; font-size: .88rem; }
 .facts .v { font-weight: 600; }
 .meta { color: var(--muted); font-size: .82rem; margin-top: 8px; }
+.note-short { margin-top: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(124,196,255,.08); color: var(--muted); font-size: .82rem; line-height: 1.4; }
 .sky { width: 160px; height: 160px; }
 .sky text { fill: var(--muted); font-size: 11px; font-family: inherit; }
 .empty { text-align: center; padding: 24px 16px; }
