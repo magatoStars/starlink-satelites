@@ -69,7 +69,7 @@ input, select {
 
 .day { margin: 18px 2px 8px; font-size: .9rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
 .card {
-  display: grid; grid-template-columns: 1fr 150px; gap: 12px;
+  display: grid; grid-template-columns: 1fr 170px; gap: 12px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin-bottom: 12px;
 }
 .card .time { font-size: 1.8rem; font-weight: 700; line-height: 1.1; }
@@ -83,15 +83,17 @@ input, select {
 .facts .k { color: var(--muted); min-width: 104px; font-size: .88rem; }
 .facts .v { font-weight: 600; }
 .meta { color: var(--muted); font-size: .82rem; margin-top: 8px; }
-.sky { width: 150px; height: 150px; }
+.sky { width: 160px; height: 160px; }
 .sky text { fill: var(--muted); font-size: 11px; font-family: inherit; }
 .empty { text-align: center; padding: 24px 16px; }
 .sky-fig { margin: 0; text-align: center; }
 .sky .ring { font-size: 7px; fill: rgba(154,166,207,.75); }
-.sky-fig figcaption { color: var(--muted); font-size: .75rem; margin-top: 2px; }
-.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin: 0 3px 0 6px; vertical-align: middle; }
+.sky-fig figcaption { color: var(--muted); font-size: .7rem; margin-top: 2px; white-space: nowrap; }
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin: 0 2px 0 4px; vertical-align: middle; }
 .dot.g { background: var(--good); }
 .dot.r { background: var(--low); }
+.dot.y { background: var(--ok); }
+.guide-sky .note.y { fill: var(--ok); }
 .guide summary { font-weight: 600; color: var(--text); }
 .guide-body { display: grid; grid-template-columns: 260px 1fr; gap: 16px; align-items: start; margin-top: 12px; }
 .guide-sky { width: 100%; max-width: 260px; margin: 0 auto; }
@@ -104,6 +106,7 @@ input, select {
 .steps b { color: var(--text); }
 .steps .g { color: var(--good); font-weight: 600; }
 .steps .r { color: var(--low); font-weight: 600; }
+.steps .y { color: var(--ok); font-weight: 600; }
 @media (max-width: 620px) { .guide-body { grid-template-columns: 1fr; } }
 .info h2 { margin: 0 0 8px; font-size: 1.05rem; }
 .info ul { margin: 0; padding-left: 18px; color: var(--muted); line-height: 1.5; }
