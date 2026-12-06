@@ -38,7 +38,21 @@ if (byId.size === 0) {
   process.exit(0);
 }
 
-const trains = findTrains([...byId.values()]);
+// Fechas de lanzamiento desde el SATCAT de CelesTrak.
+let launchDates = null;
+try {
+  const satcat = await get({ name: 'SATCAT', url: 'https://celestrak.org/satcat/records.php?GROUP=starlink&FORMAT=json' });
+  launchDates = new Map();
+  for (const r of satcat) {
+    const key = String(r.OBJECT_ID || '').slice(0, 8);
+    if (r.LAUNCH_DATE && !launchDates.has(key)) launchDates.set(key, r.LAUNCH_DATE);
+  }
+  used.push('SATCAT');
+} catch (e) {
+  console.warn(`No se pudo leer el SATCAT: ${e.message}`);
+}
+
+const trains = findTrains([...byId.values()], launchDates);
 const out = { generated: new Date().toISOString(), sources: used, trains };
 await writeFile(new URL('../data/trains.json', import.meta.url), JSON.stringify(out));
-console.log(`Trenes detectados: ${trains.map((t) => `${t.launch} (${t.low}/${t.total} sats en ${t.spanDeg}°, ~${t.altKm} km)`).join(', ') || 'ninguno'}`);
+console.log(`Trenes detectados: ${trains.map((t) => `${t.launch} [${t.launchDate ?? '?'}] (${t.low}/${t.total} sats, ~${t.altKm} km)`).join(', ') || 'ninguno'}`);
