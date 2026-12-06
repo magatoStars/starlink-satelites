@@ -3,17 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Trenes Starlink · ¿Cuándo pasan por mi cielo?</title>
+  <title>Satélites Starlink · ¿Cuándo pasan por mi cielo?</title>
   <meta name="description" content="Detecta tu ubicación y muestra los próximos avistamientos de los trenes de satélites Starlink: hora, altura sobre el horizonte y dirección (azimut).">
   <meta name="theme-color" content="#070b1a">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="anonymous">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div class="stars" aria-hidden="true"></div>
   <header class="top">
-    <h1>🛰️ Trenes Starlink</h1>
+    <h1>🛰️ Satélites Starlink</h1>
     <p class="lead">Próximos pasos visibles de los “trenes” de satélites sobre tu ubicación.</p>
   </header>
 
@@ -26,6 +27,8 @@
         </div>
         <button id="btn-locate" class="btn">📍 Usar mi ubicación</button>
       </div>
+      <div id="map" class="map" hidden aria-label="Mapa con tu ubicación"></div>
+      <p id="map-hint" class="map-hint" hidden>Revisa que el marcador esté donde te encuentras. Si no, arrástralo o toca el mapa en tu ubicación correcta.</p>
       <details id="manual">
         <summary>Ingresar coordenadas a mano</summary>
         <form id="manual-form" class="manual">
@@ -63,9 +66,10 @@
   </main>
 
   <footer class="foot">
-    Datos orbitales: <a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a> · Cálculo SGP4 con <a href="https://github.com/shashwatak/satellite-js" target="_blank" rel="noopener">satellite.js</a>. Predicciones aproximadas (±1–2 min).
+    Datos orbitales: <a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a> · Cálculo SGP4 con <a href="https://github.com/shashwatak/satellite-js" target="_blank" rel="noopener">satellite.js</a>. Mapa: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>. Predicciones aproximadas (±1–2 min).
   </footer>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" crossorigin="anonymous"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>
