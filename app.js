@@ -80,7 +80,7 @@ function showLoc(l, origin) {
   updateMap(l);
 }
 
-// ---------- mapa (Leaflet + OpenStreetMap/CARTO) ----------
+// ---------- mapa (Leaflet + OpenStreetMap) ----------
 let map = null;
 let marker = null;
 let accCircle = null;
@@ -93,10 +93,9 @@ function updateMap(l) {
   const ll = [l.lat, l.lon];
   if (!map) {
     map = L.map(box, { scrollWheelZoom: false }).setView(ll, 13);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
-      subdomains: 'abcd',
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(map);
     marker = L.marker(ll, { draggable: true, title: 'Tu ubicación' }).addTo(map);
     const moveTo = (p) => {
