@@ -69,13 +69,54 @@ async function loadTrains() {
 
   const when = data.generated ? new Date(data.generated).toLocaleString('es-CL') : 'desconocida';
   const list = data.trains.map((t) => `${t.launch} (${t.low} satélites a ~${t.altKm} km)`).join(', ');
-  els.dataInfo.textContent = `Órbitas actualizadas: ${when}. Trenes en seguimiento: ${list || 'ninguno por ahora'}.`;
+  els.dataInfo.textContent = `Órbitas actualizadas: ${when}. Satélites en seguimiento: ${list || 'ninguno por ahora'}.`;
   return data.trains;
 }
 
 // ---------- ubicación ----------
 function showLoc(l, origin) {
-  els.locText.textContent = `${l.lat.toFixed(4)}°, ${l.lon.toFixed(4)}°${origin ? ` · ${origin}` : ''}`;
+  const acc = l.accuracy ? ` (±${l.accuracy >= 1000 ? `${(l.accuracy / 1000).toFixed(1)} km` : `${Math.round(l.accuracy)} m`})` : '';
+  els.locText.textContent = `${l.lat.toFixed(4)}°, ${l.lon.toFixed(4)}°${acc}${origin ? ` · ${origin}` : ''}`;
+  updateMap(l);
+}
+
+// ---------- mapa (Leaflet + OpenStreetMap/CARTO) ----------
+let map = null;
+let marker = null;
+let accCircle = null;
+
+function updateMap(l) {
+  if (typeof L === 'undefined') return; // sin conexión al CDN del mapa: se omite
+  const box = document.getElementById('map');
+  box.hidden = false;
+  document.getElementById('map-hint').hidden = false;
+  const ll = [l.lat, l.lon];
+  if (!map) {
+    map = L.map(box, { scrollWheelZoom: false }).setView(ll, 13);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      maxZoom: 19,
+      subdomains: 'abcd',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    }).addTo(map);
+    marker = L.marker(ll, { draggable: true, title: 'Tu ubicación' }).addTo(map);
+    const moveTo = (p) => {
+      loc = { lat: p.lat, lon: ((p.lng + 540) % 360) - 180, heightM: 0 };
+      store.set('loc', loc);
+      showLoc(loc, 'ajustada en el mapa');
+      run();
+    };
+    marker.on('dragend', () => moveTo(marker.getLatLng()));
+    map.on('click', (e) => moveTo(e.latlng));
+  } else {
+    marker.setLatLng(ll);
+    map.setView(ll, map.getZoom());
+  }
+  if (accCircle) { accCircle.remove(); accCircle = null; }
+  if (l.accuracy) {
+    accCircle = L.circle(ll, { radius: l.accuracy, color: '#3a7bff', weight: 1, fillOpacity: 0.12 }).addTo(map);
+    if (l.accuracy > 500) map.fitBounds(accCircle.getBounds(), { maxZoom: 15 });
+  }
+  setTimeout(() => map.invalidateSize(), 0);
 }
 
 function locate() {
@@ -88,7 +129,7 @@ function locate() {
   setStatus('Pidiendo permiso de ubicación…');
   navigator.geolocation.getCurrentPosition(
     (pos) => {
-      loc = { lat: pos.coords.latitude, lon: pos.coords.longitude, heightM: pos.coords.altitude || 0 };
+      loc = { lat: pos.coords.latitude, lon: pos.coords.longitude, heightM: pos.coords.altitude || 0, accuracy: pos.coords.accuracy };
       store.set('loc', loc);
       showLoc(loc, 'GPS');
       run();
