@@ -255,6 +255,16 @@ function skySvg(s) {
 </figure>`;
 }
 
+// Aviso cuando cada satélite se ve solo un momento (entra pronto en la sombra de la Tierra).
+function shortNote(s) {
+  const paths = (s.paths || []).filter((p) => p && p.length);
+  if (!paths.length) return '';
+  const avgMin = paths.reduce((acc, p) => acc + Math.max(1, p.length - 1), 0) / paths.length;
+  if (avgMin > 3) return '';
+  const each = avgMin < 1.5 ? 'cerca de 1 minuto' : `unos ${Math.round(avgMin)} minutos`;
+  return `<div class="note-short">ℹ️ Cada satélite brilla solo ${each} y se apaga al entrar en la sombra de la Tierra, por eso el dibujo es corto. Durante los ${fmtDur(s.end - s.start)} irán apareciendo uno tras otro por la misma zona del cielo.</div>`;
+}
+
 function renderEmpty(msg) {
   els.results.innerHTML = `<div class="panel empty">${escapeHtml(msg)}</div>`;
 }
@@ -281,6 +291,7 @@ function render(sightings) {
           <li><span class="k">🔴 Desaparece</span><span class="v">${fmtTime(s.end, true)} · ${az(s.endAz)}, a ${el(s.endEl)}</span></li>
           <li><span class="k">⏱️ Duración</span><span class="v">${fmtDur(s.end - s.start)}</span></li>
         </ul>
+        ${shortNote(s)}
         <div class="meta">Lanzamiento ${escapeHtml(s.launch)} · ~${s.visibleSats} de ${s.trainSize} satélites en fila · órbita ~${s.altKm} km</div>
       </div>
       ${skySvg(s)}
