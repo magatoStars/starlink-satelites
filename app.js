@@ -210,6 +210,12 @@ function quality(maxEl) {
   return '<span class="tag low">Baja</span>';
 }
 
+function maxText(s) {
+  if (s.maxAt === 'end') return `${el(s.maxEl)} al desaparecer (sigue subiendo, pero entra en la sombra)`;
+  if (s.maxAt === 'start') return `${el(s.maxEl)} al aparecer (desde ahí va bajando)`;
+  return `${el(s.maxEl)} hacia el ${az(s.maxAz)} · ${fmtTime(s.maxTime, true)}`;
+}
+
 function skySvg(s) {
   const R = 64, C = 75;
   const pt = (a, e) => {
@@ -247,9 +253,10 @@ function skySvg(s) {
     <text x="${C}" y="8" text-anchor="middle">N</text><text x="${C}" y="149" text-anchor="middle">S</text>
     <text x="146" y="${C + 4}" text-anchor="end">E</text><text x="3" y="${C + 4}">O</text>
     ${tracks}
-    <circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="3.5" fill="#ffd36e"/>
+    ${s.maxAt === 'mid' || !s.maxAt ? `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="3.5" fill="#ffd36e"/>` : ''}
     <circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="5" fill="#6fe3a5"/>
     ${arrow}
+    ${s.maxAt === 'start' || s.maxAt === 'end' ? `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="7" fill="none" stroke="#ffd36e" stroke-width="1.5"/>` : ''}
   </svg>
   <figcaption><span class="dot g"></span>aparece <span class="dot y"></span>más alto <span class="dot r"></span>se va</figcaption>
 </figure>`;
@@ -287,7 +294,7 @@ function render(sightings) {
         <div class="time">${fmtTime(s.start)} <small>hrs</small>${quality(s.maxEl)}</div>
         <ul class="facts">
           <li><span class="k">🟢 Aparece</span><span class="v">${fmtTime(s.start, true)} · mira al ${az(s.startAz)}, a ${el(s.startEl)} de altura</span></li>
-          <li><span class="k">⬆️ Punto más alto</span><span class="v">${el(s.maxEl)} hacia el ${az(s.maxAz)} · ${fmtTime(s.maxTime, true)}</span></li>
+          <li><span class="k">⬆️ Punto más alto</span><span class="v">${maxText(s)}</span></li>
           <li><span class="k">🔴 Desaparece</span><span class="v">${fmtTime(s.end, true)} · ${az(s.endAz)}, a ${el(s.endEl)}</span></li>
           <li><span class="k">⏱️ Duración</span><span class="v">${fmtDur(s.end - s.start)}</span></li>
         </ul>
