@@ -57,37 +57,13 @@
     <details id="guide" class="panel guide">
       <summary>📖 ¿Cómo leer los resultados? Guía rápida</summary>
       <div class="guide-body">
-        <svg class="guide-sky" viewBox="0 0 260 268" role="img" aria-label="Ejemplo de mapa del cielo con sus partes explicadas">
-          <g transform="translate(130,118)">
-            <circle r="90" fill="#0b1230" stroke="rgba(140,165,255,.5)"/>
-            <circle r="60" fill="none" stroke="rgba(140,165,255,.25)" stroke-dasharray="3 4"/>
-            <circle r="30" fill="none" stroke="rgba(140,165,255,.25)" stroke-dasharray="3 4"/>
-            <line x1="0" y1="-90" x2="0" y2="90" stroke="rgba(140,165,255,.15)"/>
-            <line x1="-90" y1="0" x2="90" y2="0" stroke="rgba(140,165,255,.15)"/>
-            <text x="4" y="-80" class="ring">0°</text>
-            <text x="4" y="-50" class="ring">30°</text>
-            <text x="4" y="-20" class="ring">60°</text>
-            <text x="5" y="11" class="ring">90°</text>
-            <text x="0" y="-97" text-anchor="middle" class="cardinal">N</text>
-            <text x="0" y="108" text-anchor="middle" class="cardinal">S</text>
-            <text x="97" y="5" class="cardinal">E</text>
-            <text x="-97" y="5" text-anchor="end" class="cardinal">O</text>
-            <path d="M-62,62 Q-10,10 60,-40" fill="none" stroke="#7cc4ff" stroke-width="3" stroke-dasharray="1 7" stroke-linecap="round"/>
-            <circle cx="-5.5" cy="10.5" r="5" fill="#ffd36e"/>
-            <circle cx="-62" cy="62" r="7" fill="#6fe3a5"/>
-            <polygon points="66,-44 52,-41 59,-31" fill="#ff9b7a"/>
-          </g>
-          <text x="4" y="246" class="note g">● aparece (SO, bajo)</text>
-          <text x="130" y="246" text-anchor="middle" class="note y">● más alto</text>
-          <text x="256" y="246" text-anchor="end" class="note r">▲ se va (NE)</text>
-          <text x="130" y="263" text-anchor="middle" class="note">borde = horizonte (0°) · centro = sobre tu cabeza (90°)</text>
-        </svg>
+        <div id="guide-sky" class="guide-sky" aria-label="Ejemplo de la vista del cielo"></div>
         <ol class="steps">
-          <li><b>El círculo es tu cielo, como una brújula:</b> arriba el Norte, abajo el Sur, a la derecha el Este y a la izquierda el Oeste.</li>
-          <li><b>Altura:</b> el borde del círculo es el horizonte (0°) y el centro es justo sobre tu cabeza (90°). Los anillos marcan 30° y 60°: cuanto más al centro, más alto lo verás.</li>
-          <li><b>Recorrido:</b> el punto <span class="g">verde</span> es donde aparece el primer satélite, el <span class="y">amarillo</span> el punto más alto y la flecha <span class="r">roja</span> dónde se pierde el último. Las líneas punteadas son los tramos que recorre cada satélite.</li>
-          <li><b>¿Por qué a veces el tramo es corto?</b> Un satélite solo brilla mientras le llega luz del Sol. Muchas veces deja de verse en pleno cielo, al entrar en la sombra de la Tierra, y no en el horizonte. En un tren, cada satélite se ve un tramo corto, pero van pasando uno tras otro por el mismo lugar durante varios minutos (mira la “Duración”). Si todo el dibujo queda cerca del borde, el paso será bajo, cerca del horizonte.</li>
-          <li><b>Cómo encontrarlo:</b> a la hora indicada, ponte mirando hacia el azimut de “Aparece” (usa la brújula del celular: 0° N, 90° E, 180° S, 270° O). Para medir la altura, estira el brazo: un puño cerrado tapa unos 10° de cielo.</li>
+          <li><b>El dibujo es lo que verías de frente:</b> la franja oscura de abajo es el suelo y la línea donde empieza el cielo es el <b>horizonte</b>. Debajo aparecen las direcciones (N, NE, E, SE, S, SO, O, NO). Arriba del dibujo te dice hacia dónde mirar.</li>
+          <li><b>Altura en grados:</b> las líneas punteadas marcan los grados sobre el horizonte (0° es el horizonte y 90° es justo sobre tu cabeza). Truco para medirlo: con el brazo estirado, un puño cerrado tapa unos 10° de cielo, así que 30° son unos 3 puños.</li>
+          <li><b>Recorrido:</b> la línea punteada es el camino promedio del tren: todos los satélites pasan más o menos por ahí, uno tras otro. El punto <span class="g">verde</span> es donde empiezan a verse, el <span class="y">amarillo</span> el punto más alto y la flecha <span class="r">roja</span> dónde se pierden y hacia dónde avanzan.</li>
+          <li><b>¿Por qué a veces el tramo es corto?</b> Un satélite solo brilla mientras le llega luz del Sol. Muchas veces deja de verse en pleno cielo, al entrar en la sombra de la Tierra, y no en el horizonte. En un tren, cada satélite se ve un tramo corto, pero van pasando uno tras otro por el mismo lugar durante varios minutos (mira la “Duración”). Si todo el dibujo queda pegado al horizonte, el paso será bajo.</li>
+          <li><b>Cómo encontrarlo:</b> a la hora indicada, ponte mirando hacia el azimut de “Aparece” (usa la brújula del celular: 0° N, 90° E, 180° S, 270° O). Luego sube la vista los grados que indica el dibujo.</li>
           <li><b>Qué vas a ver:</b> puntos de luz que avanzan en fila, uno tras otro, sin parpadear (los aviones sí parpadean). Llega 5 minutos antes y deja que tu vista se acostumbre a la oscuridad.</li>
           <li><b>Calidad:</b> <span class="tag good">Excelente</span> pasa a más de 40° de altura, <span class="tag ok">Buena</span> entre 25° y 40°, y <span class="tag low">Baja</span> cerca del horizonte, donde árboles o cerros pueden taparlo.</li>
         </ol>
