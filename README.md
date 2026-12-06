@@ -1,10 +1,12 @@
-# 🛰️ Trenes Starlink
+# 🛰️ Satélites Starlink
 
 Web que detecta tu ubicación y muestra los próximos avistamientos de los **trenes de satélites Starlink**: la hora en que aparecen, el ángulo sobre el horizonte y el azimut por donde empiezan a verse.
 
 Funciona en Chrome para Android, Windows e iOS (y en cualquier navegador moderno). Se puede instalar como app desde el menú del navegador ("Agregar a pantalla de inicio").
 
-**Web:** https://magatoreels-dev.github.io/starlink-trenes/
+La ubicación detectada se muestra en un mapa ([Leaflet](https://leafletjs.com) con teselas de OpenStreetMap/CARTO) para confirmar que la geolocalización es correcta; el punto se puede arrastrar para corregirla.
+
+**Web:** https://magatostars.github.io/starlink-satelites/
 
 ## Cómo funciona
 
