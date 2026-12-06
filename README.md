@@ -4,7 +4,7 @@ Web que detecta tu ubicación y muestra los próximos avistamientos de los **tre
 
 Funciona en Chrome para Android, Windows e iOS (y en cualquier navegador moderno). Se puede instalar como app desde el menú del navegador ("Agregar a pantalla de inicio").
 
-La ubicación detectada se muestra en un mapa ([Leaflet](https://leafletjs.com) con teselas de OpenStreetMap/CARTO) para confirmar que la geolocalización es correcta; el punto se puede arrastrar para corregirla.
+La ubicación detectada se muestra en un mapa ([Leaflet](https://leafletjs.com) con teselas de OpenStreetMap) para confirmar que la geolocalización es correcta; el punto se puede arrastrar para corregirla.
 
 **Web:** https://magatostars.github.io/starlink-satelites/
 
