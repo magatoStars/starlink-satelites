@@ -217,17 +217,25 @@ function skySvg(s) {
     const rad = (a * Math.PI) / 180;
     return [C + r * Math.sin(rad), C - r * Math.cos(rad)];
   };
-  const pts = s.path.map(([a, e]) => pt(a, e));
-  const d = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
-  const [sx, sy] = pts[0];
-  const [ex, ey] = pts[pts.length - 1];
-  // Flecha en el último tramo para indicar hacia dónde se mueve.
-  const [px, py] = pts[Math.max(0, pts.length - 2)];
-  const ang = Math.atan2(ey - py, ex - px);
-  const tip = (dx, dy) => `${(ex + dx * Math.cos(ang) - dy * Math.sin(ang)).toFixed(1)},${(ey + dx * Math.sin(ang) + dy * Math.cos(ang)).toFixed(1)}`;
-  const arrow = pts.length > 1 ? `<polygon points="${tip(4, 0)} ${tip(-6, -4.5)} ${tip(-6, 4.5)}" fill="#ff9b7a"/>` : `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="3.5" fill="#ff9b7a"/>`;
+  const line = (path) => path.map(([a, e], i) => `${i ? 'L' : 'M'}${pt(a, e).map((v) => v.toFixed(1)).join(',')}`).join(' ');
+  // Un tramo por satélite: cada uno se ve solo un rato (luego entra en la sombra de la Tierra),
+  // pero juntos muestran por dónde pasa el tren completo.
+  const paths = (s.paths && s.paths.length ? s.paths : [s.path]).filter((p) => p && p.length);
+  const tracks = paths.map((p) => `<path d="${line(p)}" fill="none" stroke="#7cc4ff" stroke-opacity=".75" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 5"/>`).join('');
+  const [sx, sy] = pt(s.startAz, s.startEl);
+  const [mx, my] = pt(s.maxAz, s.maxEl);
+  const [ex, ey] = pt(s.endAz, s.endEl);
+  // Flecha en el punto donde desaparece el último satélite, orientada según su movimiento.
+  const endPath = s.endPath && s.endPath.length > 1 ? s.endPath : null;
+  let arrow = `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="3.5" fill="#ff9b7a"/>`;
+  if (endPath) {
+    const [px, py] = pt(...endPath[endPath.length - 2]);
+    const ang = Math.atan2(ey - py, ex - px);
+    const tip = (dx, dy) => `${(ex + dx * Math.cos(ang) - dy * Math.sin(ang)).toFixed(1)},${(ey + dx * Math.sin(ang) + dy * Math.cos(ang)).toFixed(1)}`;
+    arrow = `<polygon points="${tip(4, 0)} ${tip(-6, -4.5)} ${tip(-6, 4.5)}" fill="#ff9b7a"/>`;
+  }
   return `<figure class="sky-fig">
-  <svg class="sky" viewBox="0 0 150 150" role="img" aria-label="Mapa del cielo: aparece por el ${DIR_NAMES[cardinal(s.startAz)] || cardinal(s.startAz)} y se mueve hacia el ${DIR_NAMES[cardinal(s.endAz)] || cardinal(s.endAz)}">
+  <svg class="sky" viewBox="0 0 150 150" role="img" aria-label="Mapa del cielo: aparece por el ${DIR_NAMES[cardinal(s.startAz)] || cardinal(s.startAz)} y se va por el ${DIR_NAMES[cardinal(s.endAz)] || cardinal(s.endAz)}">
     <circle cx="${C}" cy="${C}" r="${R}" fill="#0b1230" stroke="rgba(140,165,255,.45)"/>
     <circle cx="${C}" cy="${C}" r="${R * 2 / 3}" fill="none" stroke="rgba(140,165,255,.18)" stroke-dasharray="2 3"/>
     <circle cx="${C}" cy="${C}" r="${R / 3}" fill="none" stroke="rgba(140,165,255,.18)" stroke-dasharray="2 3"/>
@@ -238,11 +246,12 @@ function skySvg(s) {
     <text class="ring" x="${C + 3}" y="${C - 2}">90°</text>
     <text x="${C}" y="8" text-anchor="middle">N</text><text x="${C}" y="149" text-anchor="middle">S</text>
     <text x="146" y="${C + 4}" text-anchor="end">E</text><text x="3" y="${C + 4}">O</text>
-    <path d="${d}" fill="none" stroke="#7cc4ff" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 5"/>
+    ${tracks}
+    <circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="3.5" fill="#ffd36e"/>
     <circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="5" fill="#6fe3a5"/>
     ${arrow}
   </svg>
-  <figcaption><span class="dot g"></span>aparece <span class="dot r"></span>se va</figcaption>
+  <figcaption><span class="dot g"></span>aparece <span class="dot y"></span>más alto <span class="dot r"></span>se va</figcaption>
 </figure>`;
 }
 
