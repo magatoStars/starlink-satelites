@@ -1,0 +1,19 @@
+{
+  "name": "Trenes Starlink",
+  "short_name": "Starlink",
+  "description": "Próximos avistamientos de los trenes de satélites Starlink desde tu ubicación.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070b1a",
+  "theme_color": "#070b1a",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
