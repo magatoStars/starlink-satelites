@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Trenes Starlink · ¿Cuándo pasan por mi cielo?</title>
+  <meta name="description" content="Detecta tu ubicación y muestra los próximos avistamientos de los trenes de satélites Starlink: hora, altura sobre el horizonte y dirección (azimut).">
+  <meta name="theme-color" content="#070b1a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="stars" aria-hidden="true"></div>
+  <header class="top">
+    <h1>🛰️ Trenes Starlink</h1>
+    <p class="lead">Próximos pasos visibles de los “trenes” de satélites sobre tu ubicación.</p>
+  </header>
+
+  <main>
+    <section class="panel" id="location-panel">
+      <div class="loc-row">
+        <div>
+          <div class="label">Tu ubicación</div>
+          <div id="loc-text" class="loc-text">Detectando…</div>
+        </div>
+        <button id="btn-locate" class="btn">📍 Usar mi ubicación</button>
+      </div>
+      <details id="manual">
+        <summary>Ingresar coordenadas a mano</summary>
+        <form id="manual-form" class="manual">
+          <label>Latitud <input id="in-lat" type="number" step="any" min="-90" max="90" placeholder="-39.03" required></label>
+          <label>Longitud <input id="in-lon" type="number" step="any" min="-180" max="180" placeholder="-72.65" required></label>
+          <button class="btn small" type="submit">Calcular</button>
+        </form>
+      </details>
+      <div class="settings">
+        <label>Días a calcular
+          <select id="sel-days"><option>3</option><option selected>7</option><option>10</option></select>
+        </label>
+        <label>Altura mínima
+          <select id="sel-minel"><option value="5">5°</option><option value="10" selected>10°</option><option value="20">20°</option></select>
+        </label>
+      </div>
+    </section>
+
+    <div id="status" class="status" role="status"></div>
+    <div id="progress" class="progress" hidden><div></div></div>
+
+    <section id="results" class="results" aria-live="polite"></section>
+
+    <section class="panel info">
+      <h2>¿Cómo leer los resultados?</h2>
+      <ul>
+        <li><b>Hora:</b> cuándo el tren empieza a verse (hora local de tu dispositivo).</li>
+        <li><b>Ángulo / altura:</b> grados sobre el horizonte. 0° es el horizonte y 90° es justo sobre tu cabeza. Un puño con el brazo estirado mide unos 10°.</li>
+        <li><b>Azimut:</b> dirección hacia donde mirar, medida desde el Norte en sentido horario: 0° N, 90° E, 180° S, 270° O.</li>
+        <li>Los trenes solo se ven al anochecer o antes del amanecer, cuando tú estás a oscuras pero los satélites aún reciben luz del Sol.</li>
+        <li>El efecto “tren” dura de unos días a pocas semanas después de cada lanzamiento; luego los satélites suben a su órbita final, se separan y dejan de verse en fila.</li>
+      </ul>
+      <p class="muted" id="data-info"></p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    Datos orbitales: <a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a> · Cálculo SGP4 con <a href="https://github.com/shashwatak/satellite-js" target="_blank" rel="noopener">satellite.js</a>. Predicciones aproximadas (±1–2 min).
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
