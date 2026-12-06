@@ -3,7 +3,7 @@ import { findTrains } from './lib/trains.js';
 const $ = (id) => document.getElementById(id);
 const els = {
   locText: $('loc-text'), btnLocate: $('btn-locate'), manual: $('manual'), manualForm: $('manual-form'),
-  inLat: $('in-lat'), inLon: $('in-lon'), selDays: $('sel-days'), selMinEl: $('sel-minel'),
+  inLat: $('in-lat'), inLon: $('in-lon'), selDays: $('sel-days'), selMinEl: $('sel-minel'), selQuality: $('sel-quality'),
   status: $('status'), progress: $('progress'), results: $('results'), dataInfo: $('data-info'),
 };
 
@@ -15,6 +15,7 @@ const store = {
 };
 
 let trains = null;
+let lastSightings = null;
 
 // Guía: abierta la primera vez, luego se recuerda si el usuario la cerró.
 const guide = document.getElementById('guide');
@@ -188,6 +189,7 @@ async function run() {
     if (m.type === 'progress') els.progress.firstElementChild.style.width = `${Math.round(m.value * 100)}%`;
     if (m.type === 'done') {
       els.progress.hidden = true;
+      lastSightings = m.sightings;
       render(m.sightings);
       worker.terminate(); worker = null;
     }
@@ -276,14 +278,24 @@ function renderEmpty(msg) {
   els.results.innerHTML = `<div class="panel empty">${escapeHtml(msg)}</div>`;
 }
 
-function render(sightings) {
+const QUALITY_LABEL = { 25: 'bueno o excelente', 40: 'excelente' };
+
+function render(all) {
   const days = els.selDays.value;
-  if (!sightings.length) {
+  if (!all.length) {
     setStatus('');
     renderEmpty(`No hay pasos visibles de trenes Starlink desde tu ubicación en los próximos ${days} días. Prueba con más días o una altura mínima menor.`);
     return;
   }
-  setStatus(`${sightings.length} avistamiento${sightings.length > 1 ? 's' : ''} en los próximos ${days} días · horas en ${tz}.`);
+  const minQ = Number(els.selQuality.value) || 0;
+  const sightings = minQ ? all.filter((s) => s.maxEl >= minQ) : all;
+  if (!sightings.length) {
+    setStatus(`${all.length} avistamiento${all.length > 1 ? 's' : ''} en los próximos ${days} días, pero ninguno ${QUALITY_LABEL[minQ]}.`);
+    renderEmpty(`Ningún paso ${QUALITY_LABEL[minQ]} en los próximos ${days} días. Cambia el filtro de calidad a “Todas” para ver los ${all.length} disponibles.`);
+    return;
+  }
+  const hidden = all.length - sightings.length;
+  setStatus(`${sightings.length} avistamiento${sightings.length > 1 ? 's' : ''} en los próximos ${days} días${hidden ? ` (${hidden} oculto${hidden > 1 ? 's' : ''} por el filtro de calidad)` : ''} · horas en ${tz}.`);
   let html = '';
   let lastDay = '';
   for (const s of sightings) {
@@ -323,5 +335,12 @@ els.manualForm.addEventListener('submit', (e) => {
 });
 els.selDays.addEventListener('change', run);
 els.selMinEl.addEventListener('change', run);
+// El filtro de calidad no recalcula: solo vuelve a mostrar lo ya calculado.
+const savedQ = store.get('minQuality');
+if (savedQ != null && [...els.selQuality.options].some((o) => o.value === String(savedQ))) els.selQuality.value = String(savedQ);
+els.selQuality.addEventListener('change', () => {
+  store.set('minQuality', els.selQuality.value);
+  if (lastSightings) render(lastSightings);
+});
 
 locate();
