@@ -1,0 +1,241 @@
+import { findTrains } from './lib/trains.js';
+
+const $ = (id) => document.getElementById(id);
+const els = {
+  locText: $('loc-text'), btnLocate: $('btn-locate'), manual: $('manual'), manualForm: $('manual-form'),
+  inLat: $('in-lat'), inLon: $('in-lon'), selDays: $('sel-days'), selMinEl: $('sel-minel'),
+  status: $('status'), progress: $('progress'), results: $('results'), dataInfo: $('data-info'),
+};
+
+const CELESTRAK_GP = 'https://celestrak.org/NORAD/elements/gp.php?GROUP=starlink&FORMAT=json';
+const STALE_MS = 36 * 3600e3;
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } },
+};
+
+let trains = null;
+let loc = null;
+let worker = null;
+
+// ---------- utilidades de formato ----------
+const DIRS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'];
+const DIR_NAMES = { N: 'Norte', S: 'Sur', E: 'Este', O: 'Oeste' };
+const cardinal = (az) => DIRS[Math.round(az / 22.5) % 16];
+const az = (deg) => `${Math.round(deg)}° ${cardinal(deg)}`;
+const el = (deg) => `${Math.round(deg)}°`;
+const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const fmtTime = (ms, sec = false) => new Date(ms).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...(sec ? { second: '2-digit' } : {}) });
+const dayKey = (ms) => new Date(ms).toLocaleDateString('en-CA');
+function dayLabel(ms) {
+  const k = dayKey(ms);
+  const today = dayKey(Date.now());
+  const tomorrow = dayKey(Date.now() + 86400e3);
+  const long = new Date(ms).toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' });
+  if (k === today) return `Hoy · ${long}`;
+  if (k === tomorrow) return `Mañana · ${long}`;
+  return long;
+}
+const fmtDur = (ms) => {
+  const s = Math.round(ms / 1000);
+  return s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s` : `${s} s`;
+};
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function setStatus(msg, isError = false) {
+  els.status.textContent = msg;
+  els.status.classList.toggle('error', isError);
+}
+
+// ---------- datos orbitales ----------
+async function loadTrains() {
+  let data = null;
+  try {
+    const res = await fetch(`data/trains.json?t=${Math.floor(Date.now() / 600000)}`, { cache: 'no-store' });
+    if (res.ok) data = await res.json();
+  } catch { /* se intenta la fuente directa */ }
+
+  const fresh = data && data.generated && Date.now() - new Date(data.generated).getTime() < STALE_MS;
+  if (!fresh) {
+    try {
+      const res = await fetch(CELESTRAK_GP);
+      if (res.ok) {
+        const omms = await res.json();
+        data = { generated: new Date().toISOString(), sources: ['CelesTrak GP (directo)'], trains: findTrains(omms) };
+      }
+    } catch { /* se usa lo que haya */ }
+  }
+  if (!data || !Array.isArray(data.trains)) throw new Error('No se pudieron obtener los datos orbitales. Intenta más tarde.');
+
+  const when = data.generated ? new Date(data.generated).toLocaleString('es-CL') : 'desconocida';
+  const list = data.trains.map((t) => `${t.launch} (${t.low} satélites a ~${t.altKm} km)`).join(', ');
+  els.dataInfo.textContent = `Órbitas actualizadas: ${when}. Trenes en seguimiento: ${list || 'ninguno por ahora'}.`;
+  return data.trains;
+}
+
+// ---------- ubicación ----------
+function showLoc(l, origin) {
+  els.locText.textContent = `${l.lat.toFixed(4)}°, ${l.lon.toFixed(4)}°${origin ? ` · ${origin}` : ''}`;
+}
+
+function locate() {
+  if (!('geolocation' in navigator)) {
+    setStatus('Tu navegador no permite obtener la ubicación. Ingresa las coordenadas a mano.', true);
+    els.manual.open = true;
+    return;
+  }
+  els.locText.textContent = 'Detectando…';
+  setStatus('Pidiendo permiso de ubicación…');
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      loc = { lat: pos.coords.latitude, lon: pos.coords.longitude, heightM: pos.coords.altitude || 0 };
+      store.set('loc', loc);
+      showLoc(loc, 'GPS');
+      run();
+    },
+    (err) => {
+      const saved = store.get('loc');
+      const why = err.code === 1
+        ? 'No diste permiso de ubicación. Actívalo en la configuración del navegador o ingresa las coordenadas a mano.'
+        : 'No se pudo obtener tu ubicación. Ingresa las coordenadas a mano.';
+      if (saved) {
+        loc = saved;
+        showLoc(loc, 'última usada');
+        setStatus(`${why} Usando tu última ubicación.`, true);
+        run();
+      } else {
+        els.locText.textContent = 'Sin ubicación';
+        setStatus(why, true);
+        els.manual.open = true;
+      }
+    },
+    { enableHighAccuracy: false, timeout: 15000, maximumAge: 10 * 60e3 },
+  );
+}
+
+// ---------- cálculo ----------
+async function run() {
+  if (!loc) return;
+  try {
+    if (!trains) {
+      setStatus('Descargando órbitas de Starlink…');
+      trains = await loadTrains();
+    }
+  } catch (e) {
+    setStatus(e.message, true);
+    return;
+  }
+  if (trains.length === 0) {
+    renderEmpty('Ahora mismo no hay trenes Starlink recién lanzados en órbita baja. Vuelve a revisar después del próximo lanzamiento: el tren se ve mejor los primeros días.');
+    setStatus('');
+    return;
+  }
+
+  if (worker) worker.terminate();
+  worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+  els.progress.hidden = false;
+  els.progress.firstElementChild.style.width = '0%';
+  setStatus('Calculando pasos visibles…');
+  worker.onmessage = (e) => {
+    const m = e.data;
+    if (m.type === 'progress') els.progress.firstElementChild.style.width = `${Math.round(m.value * 100)}%`;
+    if (m.type === 'done') {
+      els.progress.hidden = true;
+      render(m.sightings);
+      worker.terminate(); worker = null;
+    }
+    if (m.type === 'error') {
+      els.progress.hidden = true;
+      setStatus(`Error en el cálculo: ${m.message}`, true);
+    }
+  };
+  worker.onerror = (e) => {
+    els.progress.hidden = true;
+    setStatus(`Error en el cálculo: ${e.message || 'el navegador no soportó el cálculo en segundo plano'}`, true);
+  };
+  worker.postMessage({ trains, loc, days: Number(els.selDays.value), minEl: Number(els.selMinEl.value) });
+}
+
+// ---------- vista ----------
+function quality(maxEl) {
+  if (maxEl >= 40) return '<span class="tag good">Excelente</span>';
+  if (maxEl >= 25) return '<span class="tag ok">Buena</span>';
+  return '<span class="tag low">Baja</span>';
+}
+
+function skySvg(s) {
+  const R = 64, C = 75;
+  const pt = (a, e) => {
+    const r = R * (90 - Math.max(0, e)) / 90;
+    const rad = (a * Math.PI) / 180;
+    return [C + r * Math.sin(rad), C - r * Math.cos(rad)];
+  };
+  const d = s.path.map(([a, e], i) => `${i ? 'L' : 'M'}${pt(a, e).map((v) => v.toFixed(1)).join(',')}`).join(' ');
+  const [sx, sy] = pt(s.startAz, s.startEl);
+  const [ex, ey] = pt(s.endAz, s.endEl);
+  return `<svg class="sky" viewBox="0 0 150 150" role="img" aria-label="Trayectoria en el cielo: aparece por el ${DIR_NAMES[cardinal(s.startAz)] || cardinal(s.startAz)}">
+    <circle cx="${C}" cy="${C}" r="${R}" fill="#0b1230" stroke="rgba(140,165,255,.35)"/>
+    <circle cx="${C}" cy="${C}" r="${R * 2 / 3}" fill="none" stroke="rgba(140,165,255,.15)"/>
+    <circle cx="${C}" cy="${C}" r="${R / 3}" fill="none" stroke="rgba(140,165,255,.15)"/>
+    <line x1="${C}" y1="${C - R}" x2="${C}" y2="${C + R}" stroke="rgba(140,165,255,.12)"/>
+    <line x1="${C - R}" y1="${C}" x2="${C + R}" y2="${C}" stroke="rgba(140,165,255,.12)"/>
+    <text x="${C}" y="8" text-anchor="middle">N</text><text x="${C}" y="149" text-anchor="middle">S</text>
+    <text x="146" y="${C + 4}" text-anchor="end">E</text><text x="3" y="${C + 4}">O</text>
+    <path d="${d}" fill="none" stroke="#7cc4ff" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 5"/>
+    <circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="5" fill="#6fe3a5"/>
+    <circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="3.5" fill="#ff9b7a"/>
+  </svg>`;
+}
+
+function renderEmpty(msg) {
+  els.results.innerHTML = `<div class="panel empty">${escapeHtml(msg)}</div>`;
+}
+
+function render(sightings) {
+  const days = els.selDays.value;
+  if (!sightings.length) {
+    setStatus('');
+    renderEmpty(`No hay pasos visibles de trenes Starlink desde tu ubicación en los próximos ${days} días. Prueba con más días o una altura mínima menor.`);
+    return;
+  }
+  setStatus(`${sightings.length} avistamiento${sightings.length > 1 ? 's' : ''} en los próximos ${days} días · horas en ${tz}.`);
+  let html = '';
+  let lastDay = '';
+  for (const s of sightings) {
+    const k = dayKey(s.start);
+    if (k !== lastDay) { html += `<h3 class="day">${escapeHtml(dayLabel(s.start))}</h3>`; lastDay = k; }
+    html += `<article class="card">
+      <div>
+        <div class="time">${fmtTime(s.start)} <small>hrs</small>${quality(s.maxEl)}</div>
+        <ul class="facts">
+          <li><span class="k">🟢 Aparece</span><span class="v">${fmtTime(s.start, true)} · mira al ${az(s.startAz)}, a ${el(s.startEl)} de altura</span></li>
+          <li><span class="k">⬆️ Punto más alto</span><span class="v">${el(s.maxEl)} hacia el ${az(s.maxAz)} · ${fmtTime(s.maxTime, true)}</span></li>
+          <li><span class="k">🔴 Desaparece</span><span class="v">${fmtTime(s.end, true)} · ${az(s.endAz)}, a ${el(s.endEl)}</span></li>
+          <li><span class="k">⏱️ Duración</span><span class="v">${fmtDur(s.end - s.start)}</span></li>
+        </ul>
+        <div class="meta">Lanzamiento ${escapeHtml(s.launch)} · ~${s.visibleSats} de ${s.trainSize} satélites en fila · órbita ~${s.altKm} km</div>
+      </div>
+      ${skySvg(s)}
+    </article>`;
+  }
+  els.results.innerHTML = html;
+}
+
+// ---------- eventos ----------
+els.btnLocate.addEventListener('click', locate);
+els.manualForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const lat = Number(els.inLat.value), lon = Number(els.inLon.value);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+    setStatus('Coordenadas inválidas.', true);
+    return;
+  }
+  loc = { lat, lon, heightM: 0 };
+  store.set('loc', loc);
+  showLoc(loc, 'manual');
+  run();
+});
+els.selDays.addEventListener('change', run);
+els.selMinEl.addEventListener('change', run);
+
+locate();
