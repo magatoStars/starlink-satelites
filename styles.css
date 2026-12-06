@@ -69,7 +69,7 @@ input, select {
 
 .day { margin: 18px 2px 8px; font-size: .9rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
 .card {
-  display: grid; grid-template-columns: 1fr 170px; gap: 12px;
+  display: grid; grid-template-columns: 1fr 300px; gap: 14px; align-items: center;
   background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin-bottom: 12px;
 }
 .card .time { font-size: 1.8rem; font-weight: 700; line-height: 1.1; }
@@ -84,20 +84,29 @@ input, select {
 .facts .v { font-weight: 600; }
 .meta { color: var(--muted); font-size: .82rem; margin-top: 8px; }
 .note-short { margin-top: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(124,196,255,.08); color: var(--muted); font-size: .82rem; line-height: 1.4; }
-.sky { width: 160px; height: 160px; }
-.sky text { fill: var(--muted); font-size: 11px; font-family: inherit; }
 .empty { text-align: center; padding: 24px 16px; }
 .sky-fig { margin: 0; text-align: center; }
-.sky .ring { font-size: 7px; fill: rgba(154,166,207,.75); }
-.sky-fig figcaption { color: var(--muted); font-size: .7rem; margin-top: 2px; white-space: nowrap; }
+.sky { width: 100%; max-width: 320px; height: auto; display: block; margin: 0 auto; border-radius: 10px; }
+.pv-title { color: var(--muted); font-size: .8rem; margin-bottom: 4px; }
+.pv-title b { color: var(--text); }
+.pv-grid { stroke: rgba(140,165,255,.16); stroke-dasharray: 3 4; }
+.pv-lab { fill: rgba(170,182,225,.75); font-size: 9px; font-family: inherit; }
+.pv-horizon { stroke: rgba(180,200,255,.55); stroke-width: 1; }
+.pv-ground { fill: #0c1424; }
+.pv-tree { fill: #0c1424; }
+.pv-tick { stroke: rgba(180,200,255,.5); }
+.pv-dir { fill: var(--muted); font-size: 11px; font-family: inherit; }
+.pv-dir.main { fill: var(--text); font-weight: 700; font-size: 13px; }
+.pv-note { margin-top: 6px; padding: 6px 10px; border-radius: 10px; background: rgba(255,155,122,.1); color: var(--text); font-size: .8rem; line-height: 1.4; text-align: left; }
+.sky-fig figcaption { color: var(--muted); font-size: .75rem; margin-top: 4px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin: 0 2px 0 4px; vertical-align: middle; }
 .dot.g { background: var(--good); }
 .dot.r { background: var(--low); }
 .dot.y { background: var(--ok); }
 .guide-sky .note.y { fill: var(--ok); }
 .guide summary { font-weight: 600; color: var(--text); }
-.guide-body { display: grid; grid-template-columns: 260px 1fr; gap: 16px; align-items: start; margin-top: 12px; }
-.guide-sky { width: 100%; max-width: 260px; margin: 0 auto; }
+.guide-body { display: grid; grid-template-columns: 300px 1fr; gap: 16px; align-items: start; margin-top: 12px; }
+.guide-sky { width: 100%; max-width: 300px; margin: 0 auto; }
 .guide-sky .cardinal { fill: var(--text); font-size: 13px; font-weight: 700; }
 .guide-sky .note { fill: var(--muted); font-size: 10px; }
 .guide-sky .ring { fill: rgba(154,166,207,.8); font-size: 9px; }
@@ -118,6 +127,5 @@ a { color: var(--accent); }
 
 @media (max-width: 520px) {
   .card { grid-template-columns: 1fr; }
-  .sky { margin: 0 auto; width: 170px; height: 170px; }
   .facts .k { min-width: 92px; }
 }
