@@ -44,13 +44,12 @@
         <label>Altura mínima
           <select id="sel-minel"><option value="5">5°</option><option value="10" selected>10°</option><option value="20">20°</option></select>
         </label>
-        <label>Calidad
-          <select id="sel-quality">
-            <option value="0" selected>Todas</option>
-            <option value="25">Buenas y excelentes</option>
-            <option value="40">Solo excelentes</option>
-          </select>
-        </label>
+        <fieldset id="quality-filter" class="quality-filter">
+          <legend>Calidad</legend>
+          <label class="qchip low"><input type="checkbox" value="low" checked><span>Baja</span></label>
+          <label class="qchip ok"><input type="checkbox" value="ok" checked><span>Buena</span></label>
+          <label class="qchip good"><input type="checkbox" value="good" checked><span>Excelente</span></label>
+        </fieldset>
       </div>
     </section>
 
