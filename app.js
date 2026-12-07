@@ -3,7 +3,7 @@ import { findTrains } from './lib/trains.js';
 const $ = (id) => document.getElementById(id);
 const els = {
   locText: $('loc-text'), btnLocate: $('btn-locate'), manual: $('manual'), manualForm: $('manual-form'),
-  inLat: $('in-lat'), inLon: $('in-lon'), selDays: $('sel-days'), selMinEl: $('sel-minel'), selQuality: $('sel-quality'),
+  inLat: $('in-lat'), inLon: $('in-lon'), selDays: $('sel-days'), selMinEl: $('sel-minel'), qualityBox: $('quality-filter'),
   status: $('status'), progress: $('progress'), results: $('results'), dataInfo: $('data-info'),
 };
 
@@ -206,10 +206,11 @@ async function run() {
 }
 
 // ---------- vista ----------
+const QUALITY_NAMES = { good: 'Excelente', ok: 'Buena', low: 'Baja' };
+const qualityLevel = (maxEl) => (maxEl >= 40 ? 'good' : maxEl >= 25 ? 'ok' : 'low');
 function quality(maxEl) {
-  if (maxEl >= 40) return '<span class="tag good">Excelente</span>';
-  if (maxEl >= 25) return '<span class="tag ok">Buena</span>';
-  return '<span class="tag low">Baja</span>';
+  const q = qualityLevel(maxEl);
+  return `<span class="tag ${q}">${QUALITY_NAMES[q]}</span>`;
 }
 
 function maxText(s) {
@@ -400,7 +401,8 @@ function renderEmpty(msg) {
   els.results.innerHTML = `<div class="panel empty">${escapeHtml(msg)}</div>`;
 }
 
-const QUALITY_LABEL = { 25: 'bueno o excelente', 40: 'excelente' };
+// Calidades marcadas en el filtro (Baja, Buena, Excelente).
+const selectedQualities = () => [...els.qualityBox.querySelectorAll('input:checked')].map((i) => i.value);
 
 function render(all) {
   const days = els.selDays.value;
@@ -409,11 +411,15 @@ function render(all) {
     renderEmpty(`No hay pasos visibles de trenes Starlink desde tu ubicación en los próximos ${days} días. Prueba con más días o una altura mínima menor.`);
     return;
   }
-  const minQ = Number(els.selQuality.value) || 0;
-  const sightings = minQ ? all.filter((s) => s.maxEl >= minQ) : all;
+  const chosen = selectedQualities();
+  const sightings = all.filter((s) => chosen.includes(qualityLevel(s.maxEl)));
   if (!sightings.length) {
-    setStatus(`${all.length} avistamiento${all.length > 1 ? 's' : ''} en los próximos ${days} días, pero ninguno ${QUALITY_LABEL[minQ]}.`);
-    renderEmpty(`Ningún paso ${QUALITY_LABEL[minQ]} en los próximos ${days} días. Cambia el filtro de calidad a “Todas” para ver los ${all.length} disponibles.`);
+    const names = chosen.map((q) => QUALITY_NAMES[q].toLowerCase());
+    const which = names.length > 1 ? `${names.slice(0, -1).join(', ')} o ${names[names.length - 1]}` : names[0];
+    setStatus(`${all.length} avistamiento${all.length > 1 ? 's' : ''} en los próximos ${days} días, pero ninguno con la calidad elegida.`);
+    renderEmpty(chosen.length
+      ? `Ningún paso de calidad ${which} en los próximos ${days} días. Marca otra calidad en el filtro para ver los ${all.length} disponibles.`
+      : `No hay ninguna calidad marcada. Marca Baja, Buena o Excelente en el filtro para ver los ${all.length} pasos disponibles.`);
     return;
   }
   const hidden = all.length - sightings.length;
@@ -458,10 +464,15 @@ els.manualForm.addEventListener('submit', (e) => {
 els.selDays.addEventListener('change', run);
 els.selMinEl.addEventListener('change', run);
 // El filtro de calidad no recalcula: solo vuelve a mostrar lo ya calculado.
-const savedQ = store.get('minQuality');
-if (savedQ != null && [...els.selQuality.options].some((o) => o.value === String(savedQ))) els.selQuality.value = String(savedQ);
-els.selQuality.addEventListener('change', () => {
-  store.set('minQuality', els.selQuality.value);
+let savedQ = store.get('qualities');
+if (!Array.isArray(savedQ)) {
+  // Compatibilidad con el selector anterior (altura mínima de calidad).
+  const old = Number(store.get('minQuality'));
+  savedQ = old >= 40 ? ['good'] : old >= 25 ? ['ok', 'good'] : null;
+}
+if (savedQ) els.qualityBox.querySelectorAll('input').forEach((i) => { i.checked = savedQ.includes(i.value); });
+els.qualityBox.addEventListener('change', () => {
+  store.set('qualities', selectedQualities());
   if (lastSightings) render(lastSightings);
 });
 
